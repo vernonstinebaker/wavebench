@@ -427,6 +427,7 @@ final class WaveCanvasHostView: NSView {
         switch store.selectedTool {
         case .pulse:
             store.queuePulse(at: p, amplitude: 1.0, rickerSeries: true)
+            store.auditionCurrentRoom()
             store.statusMessage = String(format: "Emitted acoustic pulse at (%.1f m, %.1f m)", p.x * store.geometry.cellSizeMeters, p.y * store.geometry.cellSizeMeters)
         case .move:
             dragTarget = p.distance(to: store.geometry.source) < p.distance(to: store.geometry.micCenter) ? .source : .mic

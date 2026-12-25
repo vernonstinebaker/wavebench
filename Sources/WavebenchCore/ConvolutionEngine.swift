@@ -35,13 +35,26 @@ public enum ConvolutionEngine {
         let dryGain = cos(mix * .pi * 0.5)
         let wetGain = sin(mix * .pi * 0.5)
 
+        // When normalizing for audition playback, match wet peak to dry peak before mixing
+        // so room reverb tails are clearly audible alongside short transients.
+        var wetScale: Float = 1.0
+        if normalizePeak {
+            let dryPeak = dry.reduce(Float(0)) { max($0, abs($1)) }
+            let wetPeakL = wetL.reduce(Float(0)) { max($0, abs($1)) }
+            let wetPeakR = wetR.reduce(Float(0)) { max($0, abs($1)) }
+            let wetPeak = max(wetPeakL, wetPeakR)
+            if wetPeak > 1e-6 && dryPeak > 1e-6 {
+                wetScale = dryPeak / wetPeak
+            }
+        }
+
         var outL = [Float](repeating: 0, count: outCount)
         var outR = [Float](repeating: 0, count: outCount)
 
         for i in 0..<outCount {
             let d = i < dry.count ? dry[i] : 0
-            let wl = i < wetL.count ? wetL[i] : 0
-            let wr = i < wetR.count ? wetR[i] : 0
+            let wl = (i < wetL.count ? wetL[i] : 0) * wetScale
+            let wr = (i < wetR.count ? wetR[i] : 0) * wetScale
             outL[i] = d * dryGain + wl * wetGain
             outR[i] = d * dryGain + wr * wetGain
         }
@@ -51,10 +64,12 @@ public enum ConvolutionEngine {
             let peakR = outR.reduce(Float(0)) { max($0, abs($1)) }
             let peak = max(peakL, peakR)
             if peak > 1e-6 {
-                let scale = 0.88 / peak
+                let norm = 1.0 / peak
+                let drive: Float = 1.35
+                let invTanhDrive = 0.94 / tanh(drive)
                 for i in 0..<outCount {
-                    outL[i] *= scale
-                    outR[i] *= scale
+                    outL[i] = tanh(outL[i] * norm * drive) * invTanhDrive
+                    outR[i] = tanh(outR[i] * norm * drive) * invTanhDrive
                 }
             }
         }

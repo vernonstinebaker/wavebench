@@ -168,6 +168,7 @@ struct WavebenchSidebarView: View {
                             Button {
                                 store.clearCustomDryAudio()
                                 store.selectedStimulus = stim
+                                store.triggerSourcePulseAndAudition()
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: stim.symbolName)

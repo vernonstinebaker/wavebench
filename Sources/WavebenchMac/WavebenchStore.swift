@@ -167,8 +167,12 @@ final class WavebenchStore {
             dry = selectedStimulus.synthesize(sampleRate: ir.sampleRate)
         }
         let convolved = ConvolutionEngine.convolve(dry: dry, ir: ir, wetMix: Float(wetMix), normalizePeak: true)
-        audio.play(buffer: convolved)
-        statusMessage = "Auditioned \(customDryName ?? selectedStimulus.displayName) in \(chamberName)."
+        if let err = audio.play(buffer: convolved) {
+            showToast(err)
+            statusMessage = err
+        } else {
+            statusMessage = "Auditioned \(customDryName ?? selectedStimulus.displayName) in \(chamberName)."
+        }
     }
 
     func scheduleBake(immediate: Bool = false) {

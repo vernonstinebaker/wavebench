@@ -7,44 +7,93 @@ import WavebenchCore
 final class AudioAuditionEngine {
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
+    private var configObserver: NSObjectProtocol?
     private(set) var isPlaying = false
     private(set) var lastStatus: String = "Audio ready"
     private(set) var hasAudioDevice = true
     private var currentSampleRate: Double = 44100
 
-    func play(buffer: StereoAudioBuffer) {
-        guard buffer.frameCount > 0 else { return }
+    init() {
+        warmUp(sampleRate: 44100)
+    }
+
+    func warmUp(sampleRate: Double) {
+        let sr = max(8000, sampleRate)
+        do {
+            try prepareAndStartIfNeeded(sampleRate: sr)
+            hasAudioDevice = true
+        } catch {
+            hasAudioDevice = false
+            lastStatus = "No audio output (\(error.localizedDescription))"
+        }
+    }
+
+    private func prepareAndStartIfNeeded(sampleRate sr: Double) throws {
+        let engine: AVAudioEngine
+        let player: AVAudioPlayerNode
+
+        if let existingEngine = self.engine, let existingPlayer = self.player {
+            engine = existingEngine
+            player = existingPlayer
+        } else {
+            engine = AVAudioEngine()
+            player = AVAudioPlayerNode()
+            engine.attach(player)
+            self.engine = engine
+            self.player = player
+            currentSampleRate = 0
+
+            configObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange,
+                object: engine,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleConfigurationChange()
+                }
+            }
+        }
+
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 2) else {
+            throw NSError(domain: "WavebenchAudio", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unsupported audio format."])
+        }
+
+        if currentSampleRate != sr || !engine.isRunning {
+            engine.disconnectNodeOutput(player)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+            engine.mainMixerNode.outputVolume = 1.0
+            engine.prepare()
+            try engine.start()
+            currentSampleRate = sr
+        }
+    }
+
+    private func handleConfigurationChange() {
+        // Output route changed (e.g. Bluetooth ↔ built-in speakers); reconnect cleanly on next play
+        player?.stop()
+        engine?.stop()
+        isPlaying = false
+        currentSampleRate = 0
+        lastStatus = "Audio route updated"
+    }
+
+    @discardableResult
+    func play(buffer: StereoAudioBuffer) -> String? {
+        guard buffer.frameCount > 0 else { return nil }
         stop()
 
         do {
             let sr = Double(max(8000, buffer.sampleRate))
-            let engine = self.engine ?? AVAudioEngine()
-            let player = self.player ?? AVAudioPlayerNode()
+            try prepareAndStartIfNeeded(sampleRate: sr)
 
-            if self.engine == nil {
-                engine.attach(player)
-                self.engine = engine
-                self.player = player
-                currentSampleRate = 0
+            guard let player = self.player,
+                  let format = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 2),
+                  let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(buffer.frameCount)) else {
+                let msg = "Could not allocate audio buffer"
+                lastStatus = msg
+                return msg
             }
 
-            guard let format = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 2) else {
-                lastStatus = "Unsupported audio format"
-                return
-            }
-
-            if currentSampleRate != sr || !engine.isRunning {
-                engine.disconnectNodeOutput(player)
-                engine.connect(player, to: engine.mainMixerNode, format: format)
-                engine.prepare()
-                try engine.start()
-                currentSampleRate = sr
-            }
-
-            guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(buffer.frameCount)) else {
-                lastStatus = "Could not allocate audio buffer"
-                return
-            }
             pcm.frameLength = AVAudioFrameCount(buffer.frameCount)
             if let channels = pcm.floatChannelData {
                 buffer.left.withUnsafeBufferPointer { srcL in
@@ -69,11 +118,16 @@ final class AudioAuditionEngine {
                     self?.lastStatus = "Audio ready"
                 }
             }
-            player.play()
+            if !player.isPlaying {
+                player.play()
+            }
+            return nil
         } catch {
             hasAudioDevice = false
             isPlaying = false
-            lastStatus = "No audio output (\(error.localizedDescription))"
+            let msg = "Audio output unavailable: \(error.localizedDescription)"
+            lastStatus = msg
+            return msg
         }
     }
 
