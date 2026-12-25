@@ -113,9 +113,9 @@ enum CaptureSuiteRunner {
         }
 
         let shots: [Shot] = [
-            Shot(filename: "01_whispering_gallery_dark.png", preset: ChamberPresets.whisperingGallery, mode: .schlieren, tab: .waveform, light: false, inspector: false, steps: 210, width: 1280, height: 800),
-            Shot(filename: "02_whispering_gallery_light.png", preset: ChamberPresets.whisperingGallery, mode: .schlieren, tab: .waveform, light: true, inspector: false, steps: 210, width: 1280, height: 800),
-            Shot(filename: "03_double_slit_diffraction.png", preset: ChamberPresets.doubleSlit, mode: .interference, tab: .spectrum, light: false, inspector: false, steps: 260, width: 1280, height: 800),
+            Shot(filename: "01_whispering_gallery_dark.png", preset: ChamberPresets.whisperingGallery, mode: .schlieren, tab: .waveform, light: false, inspector: false, steps: 335, width: 1280, height: 800),
+            Shot(filename: "02_whispering_gallery_light.png", preset: ChamberPresets.whisperingGallery, mode: .schlieren, tab: .waveform, light: true, inspector: false, steps: 335, width: 1280, height: 800),
+            Shot(filename: "03_double_slit_diffraction.png", preset: ChamberPresets.doubleSlit, mode: .interference, tab: .spectrum, light: false, inspector: false, steps: 295, width: 1280, height: 800),
             Shot(filename: "04_baffled_studio_spl.png", preset: ChamberPresets.baffledStudio, mode: .energySPL, tab: .schroeder, light: false, inspector: true, steps: 380, width: 1280, height: 800),
             Shot(filename: "05_cathedral_blueprint.png", preset: ChamberPresets.cathedralTransept, mode: .blueprint, tab: .waveform, light: false, inspector: false, steps: 240, width: 1280, height: 800),
             Shot(filename: "06_helmholtz_cavity_dark.png", preset: ChamberPresets.helmholtzResonator, mode: .schlieren, tab: .spectrum, light: false, inspector: true, steps: 290, width: 1280, height: 800),
@@ -138,7 +138,7 @@ enum CaptureSuiteRunner {
             store.visualMode = shot.mode
             store.telemetryTab = shot.tab
             store.showInspector = shot.inspector
-            store.statusMessage = "\(shot.preset.name) — \(shot.preset.subtitle)"
+            store.statusMessage = shot.preset.subtitle
 
             if let cached = cache[shot.preset.id] {
                 store.currentIR = cached.0

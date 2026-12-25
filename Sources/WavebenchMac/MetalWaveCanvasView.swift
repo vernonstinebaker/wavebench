@@ -595,22 +595,29 @@ struct ChamberMarkersOverlay: View {
                 .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
                 .position(srcPt)
 
-                // 1 m architectural scale bar bottom-left
-                let oneMeterPx = max(24, w / CGFloat(g.physicalWidthMeters))
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 0) {
-                        Rectangle().fill(WavebenchTheme.brass).frame(width: 1.5, height: 6)
-                        Rectangle().fill(WavebenchTheme.brass.opacity(0.85)).frame(width: oneMeterPx, height: 1.5)
-                        Rectangle().fill(WavebenchTheme.brass).frame(width: 1.5, height: 6)
+                // 1 m architectural scale bar bottom-left (layout-safe alignment)
+                let oneMeterPx = max(28, min(140, w / CGFloat(g.physicalWidthMeters)))
+                VStack {
+                    Spacer()
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 0) {
+                                Rectangle().fill(WavebenchTheme.brass).frame(width: 1.5, height: 6)
+                                Rectangle().fill(WavebenchTheme.brass.opacity(0.85)).frame(width: oneMeterPx, height: 1.5)
+                                Rectangle().fill(WavebenchTheme.brass).frame(width: 1.5, height: 6)
+                            }
+                            Text(String(format: "1.0 m  (%.1f × %.1f m)", g.physicalWidthMeters, g.physicalHeightMeters))
+                                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(WavebenchTheme.textSecondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(WavebenchTheme.panelSurface.opacity(0.80), in: RoundedRectangle(cornerRadius: 4))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(WavebenchTheme.hairline, lineWidth: 0.6))
+                        Spacer()
                     }
-                    Text(String(format: "1.0 m  (%.1f × %.1f m)", g.physicalWidthMeters, g.physicalHeightMeters))
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(WavebenchTheme.textSecondary)
+                    .padding(10)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(WavebenchTheme.panelSurface.opacity(0.76), in: RoundedRectangle(cornerRadius: 4))
-                .position(x: oneMeterPx * 0.5 + 48, y: h - 24)
             }
             .allowsHitTesting(false)
         }

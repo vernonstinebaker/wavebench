@@ -84,7 +84,7 @@ final class WavebenchStore {
         geometry = preset.geometry
         geometryRevision += 1
         resetWaveCounter += 1
-        statusMessage = "\(preset.name) — \(preset.subtitle)"
+        statusMessage = preset.subtitle
         if triggerPulse {
             queuePulse(at: geometry.source, rickerSeries: true)
         }

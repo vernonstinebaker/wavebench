@@ -6,14 +6,14 @@ struct WavebenchInspectorView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Chamber Notes")
                     Text(store.chamberName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(WavebenchTheme.textPrimary)
                     Text(store.activePresetDescription)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(WavebenchTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -21,7 +21,7 @@ struct WavebenchInspectorView: View {
                 Divider().overlay(WavebenchTheme.hairline)
 
                 // Room Scale & Solver
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
                     SectionLabel("Physics & Scale")
                     InspectorRow(
                         label: "Room Width",
@@ -51,15 +51,17 @@ struct WavebenchInspectorView: View {
                         .controlSize(.small)
 
                     Toggle("Auto-pulse chamber", isOn: $store.autoPulse)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
+                        .tint(WavebenchTheme.amber)
                     Toggle("Path measurement overlay", isOn: $store.showMetricsOverlay)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
+                        .tint(WavebenchTheme.amber)
                 }
 
                 Divider().overlay(WavebenchTheme.hairline)
 
                 // Stereo Microphone Pair
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
                     SectionLabel("Stereo Mic Pair (L / R)")
                     InspectorRow(label: "Spacing", value: String(format: "%.2f m", store.geometry.micSpacingMeters))
                     Slider(
@@ -89,7 +91,7 @@ struct WavebenchInspectorView: View {
                 Divider().overlay(WavebenchTheme.hairline)
 
                 // Export Settings
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
                     SectionLabel("Impulse Response Export")
                     InspectorRow(label: "IR Length", value: String(format: "%.1f s", store.irDurationSeconds))
                     Slider(
@@ -106,26 +108,25 @@ struct WavebenchInspectorView: View {
                     .tint(WavebenchTheme.amber)
                     .controlSize(.small)
 
-                    Picker("Sample Rate", selection: Binding(
-                        get: { store.exportSampleRate },
-                        set: {
-                            store.exportSampleRate = $0
-                            store.scheduleBake()
-                        }
-                    )) {
-                        Text("44.1 kHz").tag(44100)
-                        Text("48 kHz").tag(48000)
-                    }
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
+                    AcousticSegmentedPicker(
+                        options: [SampleRateOption.sr44100, SampleRateOption.sr48000],
+                        selection: Binding(
+                            get: { store.exportSampleRate == 48000 ? .sr48000 : .sr44100 },
+                            set: {
+                                store.exportSampleRate = $0.rawValue
+                                store.scheduleBake()
+                            }
+                        ),
+                        title: { $0.label },
+                        accent: WavebenchTheme.cobalt
+                    )
 
-                    Picker("Bit Depth", selection: $store.exportBitDepth) {
-                        ForEach(WAVBitDepth.allCases) { depth in
-                            Text(depth.displayName).tag(depth)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
+                    AcousticSegmentedPicker(
+                        options: WAVBitDepth.allCases,
+                        selection: $store.exportBitDepth,
+                        title: { $0.displayName },
+                        accent: WavebenchTheme.cobalt
+                    )
 
                     HStack(spacing: 8) {
                         Button("Markdown") { store.exportReport(asJSON: false) }
@@ -142,14 +143,14 @@ struct WavebenchInspectorView: View {
                 Divider().overlay(WavebenchTheme.hairline)
 
                 // Acoustic Measurements Table
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Measurements")
                     InspectorRow(label: "DRR", value: store.metrics.isSilent ? "—" : String(format: "%+.1f dB", store.metrics.directToReverbDB))
                     InspectorRow(label: "Solid Cells", value: "\(store.geometry.solidCellCount)")
-                    InspectorRow(label: "Version", value: store.activeVersionString)
+                    InspectorRow(label: "Version", value: store.activeVersionString, compact: true)
                 }
             }
-            .padding(14)
+            .padding(12)
         }
         .frame(width: 268)
         .background(WavebenchTheme.panelSurface)
@@ -159,21 +160,31 @@ struct WavebenchInspectorView: View {
     }
 }
 
+private enum SampleRateOption: Int, Identifiable {
+    case sr44100 = 44100
+    case sr48000 = 48000
+    var id: Int { rawValue }
+    var label: String { self == .sr44100 ? "44.1 kHz" : "48 kHz" }
+}
+
 private struct InspectorRow: View {
     let label: String
     let value: String
+    var compact: Bool = false
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
             Text(label)
-                .font(.system(size: 11.5))
+                .font(.system(size: 11))
                 .foregroundStyle(WavebenchTheme.textSecondary)
-            Spacer()
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(.system(size: compact ? 8.8 : 11, weight: .medium, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(WavebenchTheme.textPrimary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
     }
 }

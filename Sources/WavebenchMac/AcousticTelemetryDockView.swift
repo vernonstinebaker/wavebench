@@ -7,7 +7,7 @@ struct AcousticTelemetryDockView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Top metric strip + plot switcher + audition controls
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 MetricReadout(
                     label: "RT60",
                     value: store.metrics.isSilent ? "—" : String(format: "%.2f s", store.metrics.rt60Seconds),
@@ -37,17 +37,16 @@ struct AcousticTelemetryDockView: View {
                     value: String(format: "%.1f ms", store.geometry.directDelayMilliseconds)
                 )
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
 
-                // Plot selector
-                Picker("Telemetry Plot", selection: $store.telemetryTab) {
-                    ForEach(TelemetryTab.allCases) { tab in
-                        Text(tab.displayName).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 280)
+                // Custom Braun-Bauhaus plot selector
+                AcousticSegmentedPicker(
+                    options: TelemetryTab.allCases,
+                    selection: $store.telemetryTab,
+                    title: { $0.displayName },
+                    accent: WavebenchTheme.amber
+                )
+                .frame(width: 282)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -162,8 +161,10 @@ private struct MetricReadout: View {
                 .foregroundStyle(WavebenchTheme.textSecondary)
                 .tracking(0.6)
             Text(value)
-                .font(.system(size: emphasized ? 15 : 12.5, weight: emphasized ? .semibold : .medium, design: .monospaced))
+                .font(.system(size: emphasized ? 14.5 : 12, weight: emphasized ? .semibold : .medium, design: .monospaced))
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(accent)
         }
         .accessibilityElement(children: .combine)

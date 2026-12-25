@@ -144,3 +144,45 @@ public enum WavebenchTheme {
         }
     }
 }
+
+/// Custom Braun-Bauhaus segmented control eliminating default macOS system-blue pills.
+struct AcousticSegmentedPicker<T: Hashable & Identifiable>: View {
+    let options: [T]
+    @Binding var selection: T
+    let title: (T) -> String
+    var accent: Color = WavebenchTheme.amber
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let isSelected = option == selection
+                Button {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                        selection = option
+                    }
+                } label: {
+                    Text(title(option))
+                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(isSelected ? WavebenchTheme.textPrimary : WavebenchTheme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4.5)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4.5)
+                                .fill(isSelected ? accent.opacity(0.22) : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4.5)
+                                .stroke(isSelected ? accent.opacity(0.55) : Color.clear, lineWidth: 0.8)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2.5)
+        .background(WavebenchTheme.windowBackground.opacity(0.85), in: RoundedRectangle(cornerRadius: 6.5))
+        .overlay(RoundedRectangle(cornerRadius: 6.5).stroke(WavebenchTheme.hairline, lineWidth: 0.85))
+    }
+}

@@ -43,8 +43,8 @@ public struct StereoImpulseResponse: Equatable, Sendable {
 /// Uses the same CFL constants, PML sponge thickness, and material impedance gains as `WaveField.metal`.
 public struct WaveFieldSolver: Sendable {
     public static let courantSquared: Float = 0.42
-    public static let pmlWidth: Int = 12
-    public static let pmlMaxDamping: Float = 0.24
+    public static let pmlWidth: Int = 20
+    public static let pmlMaxSigma: Float = 0.42
 
     public let geometry: ChamberGeometry
     public private(set) var current: [Float]
@@ -77,12 +77,12 @@ public struct WaveFieldSolver: Sendable {
         self.damping = Self.buildDampingField(geometry: geometry)
     }
 
-    /// Builds a combined per-cell damping multiplier map (`1.0` = lossless, lower = stronger attenuation)
-    /// incorporating the outer PML absorbing sponge layer and porous interior materials.
+    /// Builds a combined per-cell velocity-damping coefficient map `σ` (`0.0` = lossless air, higher = stronger absorption)
+    /// incorporating the outer cubic sponge layer and porous interior materials (`foam`, `velvet`).
     public static func buildDampingField(geometry: ChamberGeometry) -> [Float] {
         let w = geometry.width
         let h = geometry.height
-        var map = [Float](repeating: 1.0, count: w * h)
+        var map = [Float](repeating: 0.0, count: w * h)
         let pml = Float(pmlWidth)
         for y in 0..<h {
             let dyEdge = min(Float(y), Float(h - 1 - y))
@@ -91,12 +91,17 @@ public struct WaveFieldSolver: Sendable {
                 let dxEdge = min(Float(x), Float(w - 1 - x))
                 let sx = dxEdge < pml ? (pml - dxEdge) / pml : 0
                 let s = max(sx, sy)
-                let pmlDamp = 1.0 - s * s * pmlMaxDamping
+                // Smooth cubic velocity-damping ramp suppresses oblique reflections without impedance shock
+                let pmlSigma = s * s * s * pmlMaxSigma
                 let idx = y * w + x
                 let mat = AcousticMaterial(rawValue: geometry.cells[idx]) ?? .air
-                // Porous materials absorb energy rapidly; rigid walls attenuate lightly on adjacent boundary cells
-                let matFactor: Float = mat.isPorousAbsorber ? mat.boundaryReflectionGain : 1.0
-                map[idx] = max(0.05, pmlDamp * matFactor)
+                let matSigma: Float
+                switch mat {
+                case .foam: matSigma = 0.55
+                case .velvet: matSigma = 1.15
+                default: matSigma = 0.0
+                }
+                map[idx] = max(pmlSigma, matSigma)
             }
         }
         return map
@@ -164,8 +169,9 @@ public struct WaveFieldSolver: Sendable {
                                             neighborPressure(idx + w) -
                                             4.0 * pC
 
-                                        // Mild global air absorption keeps ultra-long boxes natural & strictly finite
-                                        var pNext = (2.0 * pC - prev[idx] + c2 * laplacian) * 0.99975 * dampBuf[idx]
+                                        // Velocity-proportional damping σ (damps ∂p/∂t cleanly with minimal impedance reflection)
+                                        let sigma = dampBuf[idx]
+                                        var pNext = ((2.0 * pC - prev[idx] * (1.0 - sigma) + c2 * laplacian) / (1.0 + sigma)) * 0.9996
 
                                         // Additional damping when touching reflective wall faces
                                         var edgeGain: Float = 1.0
@@ -199,7 +205,34 @@ public struct WaveFieldSolver: Sendable {
 
         swap(&previous, &current)
         swap(&current, &next)
+        applyMurABC()
         stepCount += 1
+    }
+
+    /// 1st-order Mur Absorbing Boundary Condition on all 4 outer grid edges.
+    /// Lets outgoing waves exit the open chamber cleanly with minimal reflection.
+    private mutating func applyMurABC() {
+        let w = geometry.width
+        let h = geometry.height
+        let courant = sqrt(Self.courantSquared)
+        let coeff = (courant - 1.0) / (courant + 1.0)
+        // `current` holds n+1, `previous` holds n
+        for x in 1..<(w - 1) {
+            current[x] = previous[w + x] + coeff * (current[w + x] - previous[x])
+            let b = (h - 1) * w + x
+            let bi = (h - 2) * w + x
+            current[b] = previous[bi] + coeff * (current[bi] - previous[b])
+        }
+        for y in 1..<(h - 1) {
+            let l = y * w
+            current[l] = previous[l + 1] + coeff * (current[l + 1] - previous[l])
+            let r = y * w + (w - 1)
+            current[r] = previous[r - 1] + coeff * (current[r - 1] - previous[r])
+        }
+        current[0] = 0.5 * (current[1] + current[w])
+        current[w - 1] = 0.5 * (current[w - 2] + current[2 * w - 1])
+        current[(h - 1) * w] = 0.5 * (current[(h - 2) * w] + current[(h - 1) * w + 1])
+        current[h * w - 1] = 0.5 * (current[h * w - 2] + current[(h - 1) * w - 1])
     }
 
     /// Bilinear pressure read at a fractional grid coordinate.
@@ -240,21 +273,23 @@ public struct WaveFieldSolver: Sendable {
         rawR.reserveCapacity(totalSteps)
 
         // Smooth Ricker-wavelet temporal excitation avoids DC drift and high-frequency grid dispersion
-        let excitationSteps = 22
+        let excitationSteps = 18
         for n in 0..<totalSteps {
             if n < excitationSteps {
-                let t = Float(n - 10) / 3.4
+                let t = Float(n - 8) / 2.6
                 let ricker = (1.0 - 2.0 * t * t) * exp(-t * t)
-                solver.injectRickerPulse(at: src, amplitude: ricker * 0.85, sigmaCells: 1.55)
+                solver.injectRickerPulse(at: src, amplitude: ricker * 0.92, sigmaCells: 1.25)
             }
             solver.step()
             rawL.append(solver.samplePressure(at: micL))
             rawR.append(solver.samplePressure(at: micR))
         }
 
-        // Remove DC offset from raw recordings
+        // Remove DC offset and 2D scalar Green's function sub-audible tail wake
         removeDC(&rawL)
         removeDC(&rawR)
+        applyFirstOrderHighPass(&rawL, alpha: 0.96)
+        applyFirstOrderHighPass(&rawR, alpha: 0.96)
 
         // Resample to target audio sample rate using cubic Hermite / linear interpolation
         let targetCount = max(64, Int((durationSeconds * Double(sampleRate)).rounded()))
@@ -311,6 +346,19 @@ public struct WaveFieldSolver: Sendable {
         for s in samples { sum += Double(s) }
         let mean = Float(sum / Double(samples.count))
         for i in 0..<samples.count { samples[i] -= mean }
+    }
+
+    private static func applyFirstOrderHighPass(_ samples: inout [Float], alpha: Float) {
+        guard samples.count > 1 else { return }
+        var prevX: Float = samples[0]
+        var prevY: Float = 0
+        for i in 0..<samples.count {
+            let x = samples[i]
+            let y = alpha * (prevY + x - prevX)
+            samples[i] = y
+            prevX = x
+            prevY = y
+        }
     }
 
     private static func resample(_ input: [Float], fromRate: Double, toRate: Double, count: Int) -> [Float] {

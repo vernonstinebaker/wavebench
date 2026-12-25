@@ -30,15 +30,14 @@ struct WavebenchWindowView: View {
 
                 Spacer()
 
-                // Visualizer mode switcher
-                Picker("View Mode", selection: $store.visualMode) {
-                    ForEach(VisualMode.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 310)
+                // Visualizer mode switcher (custom Braun-Bauhaus control)
+                AcousticSegmentedPicker(
+                    options: VisualMode.allCases,
+                    selection: $store.visualMode,
+                    title: { $0.displayName },
+                    accent: WavebenchTheme.amber
+                )
+                .frame(width: 344)
                 .accessibilityLabel("Wave field visualization mode")
 
                 Divider().frame(height: 18).opacity(0.5)
@@ -128,6 +127,7 @@ struct WavebenchWindowView: View {
             }
         }
         .background(WavebenchTheme.windowBackground)
+        .tint(WavebenchTheme.amber)
         .alert("Wavebench", isPresented: Binding(
             get: { store.errorMessage != nil },
             set: { if !$0 { store.errorMessage = nil } }

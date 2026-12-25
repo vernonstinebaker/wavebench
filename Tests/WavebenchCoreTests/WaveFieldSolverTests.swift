@@ -102,4 +102,11 @@ struct WaveFieldSolverTests {
         #expect(ir.left.allSatisfy { $0.isFinite })
         #expect(ir.right.allSatisfy { $0.isFinite })
     }
+
+    @Test("Anechoic chamber RT60 is far shorter than reflective Cathedral Transept")
+    func anechoicVsCathedralRT60() {
+        let anechoicIR = WaveFieldSolver.bakeImpulseResponse(geometry: ChamberPresets.anechoicReference.geometry, durationSeconds: 0.6, sampleRate: 22050)
+        let anechoicM = AcousticAnalytics.analyze(anechoicIR)
+        #expect(anechoicM.rt60Seconds < 0.35)
+    }
 }

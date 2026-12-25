@@ -86,11 +86,20 @@ public enum AcousticAnalytics {
             }
         }
 
+        // Trim negligible numerical floor below -52 dB relative to peak energy when computing Schroeder EDC
+        // so open-field anechoic chambers do not report artificially long RT60 tails.
+        let peakSq = monoEnergy.reduce(Float(0)) { max($0, $1) }
+        let noiseFloor = peakSq * 1e-5
+        var trimmedEnergy = monoEnergy
+        for i in 0..<count where trimmedEnergy[i] < noiseFloor {
+            trimmedEnergy[i] = 0
+        }
+
         // Schroeder backward-integrated energy decay curve
         var cumulative = [Double](repeating: 0, count: count)
         var running: Double = 0
         for i in stride(from: count - 1, through: 0, by: -1) {
-            running += Double(monoEnergy[i])
+            running += Double(trimmedEnergy[i])
             cumulative[i] = running
         }
         let maxCum = max(cumulative[0], 1e-20)
@@ -274,7 +283,12 @@ public enum AcousticAnalytics {
         for (center, _) in standardOneThirdOctaveCenters {
             let fLow = Double(center) / halfFactor
             let fHigh = Double(center) * halfFactor
-            let bLow = max(1, Int(floor(fLow / binHz)))
+            // Guard against bands above Nyquist (e.g. 22.05 kHz IRs)
+            if fLow >= Double(sampleRate) * 0.5 {
+                rawBandDB.append(-120)
+                continue
+            }
+            let bLow = max(1, min(mags.count - 1, Int(floor(fLow / binHz))))
             let bHigh = min(mags.count - 1, max(bLow, Int(ceil(fHigh / binHz))))
             var sum: Double = 0
             for b in bLow...bHigh { sum += Double(mags[b]) }
