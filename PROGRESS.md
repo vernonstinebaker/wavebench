@@ -23,8 +23,14 @@ Last updated: 2026-12-25 (Asia/Shanghai)
 - [x] Phase 3A–3D: `WavebenchCore` — Materials, geometry, 6 presets, 2D FDTD solver (Mur ABC + velocity-damped sponge), `vDSP` analytics, dry stimuli, FFT convolution, 24/32-bit WAV & report exporters (22/22 Swift Testing + mutation checks)
 - [x] Phase 3E: `WavebenchMac` — Metal compute/fragment shaders, SwiftUI/AppKit UI, CoreAudio audition, Xcode 27 `project.xcproj`, conditional `Inject Git Version`, verified CodeSign seal
 - [x] Phase 4: 5 full test, capture, visual review & polish rounds (`ISSUES.md`), `docs/screenshots/`, `README.md`, `AGENTS.md`
-- [ ] Phase 5: Push to Gitea (`vds/wavebench`), GitHub mirror (`vernonstinebaker/wavebench`), update & push portfolio
+- [x] Phase 5: Push to Gitea (`vds/wavebench`), GitHub mirror (`vernonstinebaker/wavebench`), update & push portfolio (`9d013ff`)
 
 ## Known Issues
 
 None open — see `ISSUES.md` for all 13 resolved items across Rounds 1–5.
+
+## Published Links
+
+- Gitea (source of truth, private): `git@orangepi:vds/wavebench.git`
+- GitHub push mirror (public): `https://github.com/vernonstinebaker/wavebench` (`sync_on_commit: true`, verified matching HEAD, empty `last_error`)
+- Portfolio page: `https://vernonstinebaker.github.io/projects/wavebench.html` (commit `9d013ff`)
