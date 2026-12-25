@@ -1,0 +1,18 @@
+# Swift / Xcode build outputs
+.build/
+.build-*
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.profraw
+
+# Signing (symlinked locally, never committed)
+Config/Local.xcconfig
+*.local.xcconfig
+
+# macOS clutter
+.DS_Store
+._*
+*.swp
+*~
